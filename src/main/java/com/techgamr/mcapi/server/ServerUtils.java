@@ -2,6 +2,7 @@ package com.techgamr.mcapi.server;
 
 import io.javalin.config.Key;
 import io.javalin.http.Context;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.concurrent.CompletableFuture;
@@ -11,6 +12,10 @@ import java.util.function.Function;
 public class ServerUtils {
     public static MinecraftServer getServer(Context ctx) {
         return ctx.appData(ApiServer.CTX_APPDATA_SERVER_KEY);
+    }
+
+    public static HolderLookup.Provider getRegistries(Context ctx) {
+        return getServer(ctx).registryAccess();
     }
 
     public static boolean isNotJsonContentType(Context ctx) {

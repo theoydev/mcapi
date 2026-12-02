@@ -1,9 +1,10 @@
 package com.techgamr.mcapi.chat;
 
-import com.fasterxml.jackson.databind.annotation.JsonSerialize;
-import com.techgamr.mcapi.utils.ComponentJsonSerializer;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.techgamr.mcapi.utils.Utils;
 import net.minecraft.network.chat.Component;
-import net.minecraftforge.event.ServerChatEvent;
+import net.neoforged.neoforge.event.ServerChatEvent;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -13,12 +14,13 @@ public record StoredChatMessage(
         @Nullable UUID playerUuid,
         @Nullable String playerUsername,
         @NotNull
-        @JsonSerialize(using = ComponentJsonSerializer.class)
-        Component message,
+        @JsonIgnore
+        Component messageComponent,
+        JsonNode message,
         @NotNull String rawMessage,
         boolean isViaApi
 ) {
     public StoredChatMessage(@NotNull ServerChatEvent event) {
-        this(event.getPlayer().getUUID(), event.getUsername(), event.getMessage(), event.getRawText(), false);
+        this(event.getPlayer().getUUID(), event.getUsername(), event.getMessage(), Utils.componentToJson(event.getMessage(), event.getPlayer().registryAccess()), event.getRawText(), false);
     }
 }

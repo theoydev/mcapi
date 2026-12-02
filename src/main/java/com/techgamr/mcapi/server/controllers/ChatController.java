@@ -33,11 +33,12 @@ public class ChatController {
     }
 
     public static void sendBroadcast(Context ctx) {
+        var registries = ServerUtils.getRegistries(ctx);
         UUID callingUuid = Auth.getUuid(ctx);
         String body = ctx.body();
         Component message = null;
         try {
-            message = Utils.jsonToComponent(body);
+            message = Utils.jsonToComponent(body, registries);
         } catch (Exception e) {
             // do nothing
         }
@@ -61,7 +62,7 @@ public class ChatController {
                 fullMessage = Component.literal("<" + playerNameOrUuid + " via API> ").append(fullMessage);
             }
             // add to the ChatHandler's list
-            ChatHandler.addMessage(new StoredChatMessage(callingUuid, playerName, finalMessage, finalMessage.getString(), true));
+            ChatHandler.addMessage(new StoredChatMessage(callingUuid, playerName, finalMessage, Utils.componentToJson(finalMessage, registries), finalMessage.getString(), true));
             // broadcast to all players
             srv.getPlayerList().broadcastSystemMessage(fullMessage, false);
         }).thenAccept(pl -> ctx.status(HttpStatus.OK)).exceptionally(e -> {
@@ -71,6 +72,7 @@ public class ChatController {
     }
 
     public static void sendMessage(Context ctx) {
+        var registries = ServerUtils.getRegistries(ctx);
         UUID callingUuid = Auth.getUuid(ctx);
         String playerParam = ctx.pathParam("player");
         UUID uuid = null;
@@ -81,7 +83,7 @@ public class ChatController {
         }
         Component message = null;
         try {
-            message = Component.Serializer.fromJson(ctx.body());
+            message = Component.Serializer.fromJson(ctx.body(), registries);
         } catch (Exception e) {
             // do nothing
         }

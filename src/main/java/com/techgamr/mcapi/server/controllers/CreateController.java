@@ -14,13 +14,13 @@ import com.simibubi.create.content.trains.schedule.ScheduleRuntime;
 import com.simibubi.create.content.trains.signal.TrackEdgePoint;
 import com.simibubi.create.content.trains.station.GlobalStation;
 import com.techgamr.mcapi.ServerTickHandler;
-import com.techgamr.mcapi.server.ApiServer;
 import com.techgamr.mcapi.utils.Utils;
 import com.techgamr.mcapi.server.Auth;
 import com.techgamr.mcapi.server.ServerUtils;
 import io.javalin.http.BadRequestResponse;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
+import net.minecraft.core.HolderLookup;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -61,12 +61,13 @@ public class CreateController {
     }
 
     public static void getTrains(Context ctx) {
+        var registries = ServerUtils.getRegistries(ctx);
         UUID callingUuid = Auth.getUuid(ctx);
         assert callingUuid != null;
         ctx.future(() -> ServerUtils.executeOnServer(ctx, srv -> {
             return Create.RAILWAYS.trains.entrySet().stream()
                     .filter(v -> filterUUID(callingUuid, v))
-                    .collect(Collectors.toMap(Map.Entry::getKey, v -> trainToJson(v.getValue())));
+                    .collect(Collectors.toMap(Map.Entry::getKey, v -> trainToJson(v.getValue(), registries)));
         }).thenAccept(result -> ctx.status(HttpStatus.OK).json(result)).exceptionally(e -> {
             ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).json(Map.of("error", e.getMessage()));
             LOGGER.error("Error in createmod trains api", e);
@@ -75,6 +76,8 @@ public class CreateController {
     }
 
     public static void setTrain(Context ctx) {
+        var registries = ServerUtils.getRegistries(ctx);
+
         JsonNode rootNode = ctx.bodyAsClass(JsonNode.class);
         if (!rootNode.isObject()) {
             throw new BadRequestResponse("Root node must be object");
@@ -140,7 +143,7 @@ public class CreateController {
                                 JsonNode pausedNode = runtimeNode.get("paused");
                                 if (scheduleDataNode != null) {
                                     boolean isAutoSchedule = runtimeNode.has("isAutoSchedule") && isAutoScheduleNode.booleanValue();
-                                    Schedule schedule = scheduleDataNode.isNull() ? null : Schedule.fromTag(Utils.jsonToNbt(scheduleDataNode.toString()));
+                                    Schedule schedule = scheduleDataNode.isNull() ? null : Schedule.fromTag(registries, Utils.jsonToNbt(scheduleDataNode.toString()));
                                     // enable in-place schedule changes without changing progress when no updateOnEntry is specified and savedProgress == 0 (default)
                                     if (updateOnEntry.isEmpty() && schedule != null && schedule.savedProgress == 0) {
                                         schedule.savedProgress = obj.train.runtime.currentEntry;
@@ -167,6 +170,7 @@ public class CreateController {
     }
 
     public static void getTrain(Context ctx) {
+        var registries = ServerUtils.getRegistries(ctx);
         UUID trainUuid;
         try {
             trainUuid = UUID.fromString(ctx.pathParam("id"));
@@ -182,7 +186,7 @@ public class CreateController {
                     .filter(entry -> filterUUID(callingUuid, entry) && entry.getKey().equals(trainUuid))
                     .map(Map.Entry::getValue)
                     .findFirst();
-            return train.map(CreateController::trainToJson).orElse(null);
+            return train.map(t -> trainToJson(t, registries)).orElse(null);
         }).thenAccept(result -> {
             if (result != null) ctx.status(HttpStatus.OK).json(result);
             else ctx.status(HttpStatus.NOT_FOUND).json(Map.of("error", "Train with this uuid not found"));
@@ -210,7 +214,7 @@ public class CreateController {
         }));
     }
 
-    private static JsonNode trainToJson(Train train) {
+    private static JsonNode trainToJson(Train train, HolderLookup.Provider registries) {
         Schedule schedule = train.runtime.getSchedule();
         return Utils.OBJECT_MAPPER.valueToTree(Map.ofEntries(
                 Map.entry("name", train.name.getString()),
@@ -220,7 +224,7 @@ public class CreateController {
                 Map.entry("currentlyBackwards", train.currentlyBackwards),
                 Map.entry("icon", train.icon.getId().toString()),
                 Map.entry("runtime", Map.ofEntries(
-                        Map.entry("schedule", schedule != null ? Utils.nbtToJson(schedule.write()) : NullNode.instance),
+                        Map.entry("schedule", schedule != null ? Utils.nbtToJson(schedule.write(registries)) : NullNode.instance),
                         Map.entry("completed", train.runtime.completed),
                         Map.entry("currentEntry", train.runtime.currentEntry),
                         Map.entry("currentTitle", train.runtime.currentTitle),

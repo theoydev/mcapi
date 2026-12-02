@@ -4,11 +4,14 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.JsonOps;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
 import org.slf4j.Logger;
 
 import java.util.Base64;
@@ -34,10 +37,11 @@ public class Utils {
                     .readTree(
                             CompoundTag.CODEC
                                     .encodeStart(JsonOps.INSTANCE, tag)
-                                    .getOrThrow(false, s -> LOGGER.error("Error serialising NBT: {}", s))
+                                    .getOrThrow()
                                     .toString()
                     );
         } catch (Exception e) {
+            LOGGER.error("Error serialising NBT", e);
             throw new RuntimeException(e);
         }
     }
@@ -46,26 +50,30 @@ public class Utils {
         try {
             return CompoundTag.CODEC
                     .parse(JsonOps.INSTANCE, JsonParser.parseString(jsonString))
-                    .getOrThrow(false, s -> LOGGER.error("Error deserialising NBT: {}", s));
+                    .getOrThrow();
+        } catch (Exception e) {
+            LOGGER.error("Error serialising NBT", e);
+            throw new RuntimeException(e);
+        }
+    }
+
+    public static Component jsonToComponent(String jsonString, HolderLookup.Provider registries) {
+        try {
+            JsonElement json = JsonParser.parseString(jsonString);
+            return ComponentSerialization.CODEC
+                    .parse(registries.createSerializationContext(JsonOps.INSTANCE), json)
+                    .getOrThrow(error -> new IllegalArgumentException("Invalid component JSON: " + error));
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
     }
 
-    public static Component jsonToComponent(String jsonString) {
+    public static JsonNode componentToJson(Component component, HolderLookup.Provider registries) {
         try {
-            return Component.Serializer.fromJson(jsonString);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
-    }
-
-    public static JsonNode componentToJson(Component component) {
-        try {
-            return OBJECT_MAPPER
-                    .readTree(
-                            Component.Serializer.toStableJson(component)
-                    );
+            JsonElement json = ComponentSerialization.CODEC
+                    .encodeStart(registries.createSerializationContext(JsonOps.INSTANCE), component)
+                    .getOrThrow(error -> new IllegalStateException("Failed to encode component: " + error));
+            return OBJECT_MAPPER.readTree(json.toString());
         } catch (Exception e) {
             throw new RuntimeException(e);
         }

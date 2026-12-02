@@ -5,7 +5,7 @@ import com.mojang.logging.LogUtils;
 import com.techgamr.mcapi.McApi;
 import com.techgamr.mcapi.utils.Utils;
 import io.javalin.http.*;
-import net.minecraftforge.fml.loading.FMLPaths;
+import net.neoforged.fml.loading.FMLPaths;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;

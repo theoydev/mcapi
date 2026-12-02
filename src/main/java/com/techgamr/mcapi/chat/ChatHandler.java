@@ -1,17 +1,15 @@
 package com.techgamr.mcapi.chat;
 
-import com.mojang.logging.LogUtils;
 import com.techgamr.mcapi.McApi;
-import net.minecraftforge.event.ServerChatEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.ServerChatEvent;
 import org.apache.commons.collections4.queue.CircularFifoQueue;
-import org.slf4j.Logger;
 
 import java.util.ArrayList;
 import java.util.List;
 
-@Mod.EventBusSubscriber(modid = McApi.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = McApi.MODID)
 public class ChatHandler {
     private static final CircularFifoQueue<StoredChatMessage> queue = new CircularFifoQueue<>(100);
 
