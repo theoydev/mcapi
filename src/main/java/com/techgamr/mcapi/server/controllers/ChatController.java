@@ -3,9 +3,9 @@ package com.techgamr.mcapi.server.controllers;
 import com.mojang.authlib.GameProfile;
 import com.techgamr.mcapi.chat.ChatHandler;
 import com.techgamr.mcapi.chat.StoredChatMessage;
-import com.techgamr.mcapi.utils.Utils;
-import com.techgamr.mcapi.server.Auth;
+import com.techgamr.mcapi.server.ApiServer;
 import com.techgamr.mcapi.server.ServerUtils;
+import com.techgamr.mcapi.utils.Utils;
 import io.javalin.http.BadRequestResponse;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
@@ -33,7 +33,7 @@ public class ChatController {
     }
 
     public static void sendBroadcast(Context ctx) {
-        UUID callingUuid = Auth.getUuid(ctx);
+        UUID callingUuid = ctx.attribute(ApiServer.ATTR_UUID_KEY);
         String body = ctx.body();
         Component message = null;
         try {
@@ -48,7 +48,7 @@ public class ChatController {
         ctx.future(() -> ServerUtils.executeOnServer(ctx, srv -> {
             Component fullMessage = finalMessage;
             String playerName = null;
-            if (callingUuid != null && !callingUuid.equals(Utils.NULL_UUID)) {
+            if (callingUuid != null) {
                 String playerNameOrUuid = callingUuid.toString();
                 GameProfileCache profileCache = srv.getProfileCache();
                 if (profileCache != null) {
@@ -58,7 +58,7 @@ public class ChatController {
                         playerNameOrUuid = playerName;
                     }
                 }
-                fullMessage = Component.literal("<" + playerNameOrUuid + " via API> ").append(fullMessage);
+                fullMessage = Component.literal("[" + playerNameOrUuid + "] ").append(fullMessage);
             }
             // add to the ChatHandler's list
             ChatHandler.addMessage(new StoredChatMessage(callingUuid, playerName, finalMessage, finalMessage.getString(), true));
@@ -71,7 +71,7 @@ public class ChatController {
     }
 
     public static void sendMessage(Context ctx) {
-        UUID callingUuid = Auth.getUuid(ctx);
+        UUID callingUuid = ctx.attribute(ApiServer.ATTR_UUID_KEY);
         String playerParam = ctx.pathParam("player");
         UUID uuid = null;
         try {
@@ -93,7 +93,7 @@ public class ChatController {
         UUID finalUuid = uuid;
         ctx.future(() -> ServerUtils.executeOnServer(ctx, srv -> {
             Component fullMessage = finalMessage;
-            if (callingUuid != null && !callingUuid.equals(Utils.NULL_UUID)) {
+            if (callingUuid != null) {
                 String playerName = callingUuid.toString();
                 GameProfileCache profileCache = srv.getProfileCache();
                 if (profileCache != null) {

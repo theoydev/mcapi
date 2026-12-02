@@ -4,7 +4,9 @@ import com.google.gson.reflect.TypeToken;
 import com.mojang.logging.LogUtils;
 import com.techgamr.mcapi.McApi;
 import com.techgamr.mcapi.utils.Utils;
-import io.javalin.http.*;
+import io.javalin.http.Context;
+import io.javalin.http.Header;
+import io.javalin.http.UnauthorizedResponse;
 import net.minecraftforge.fml.loading.FMLPaths;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -16,7 +18,10 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
-import java.util.*;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
 
 public class Auth {
     private static final Path API_KEYS_FILE = FMLPaths.CONFIGDIR.get().resolve(McApi.MODID + "/apikeys.json");
@@ -49,21 +54,13 @@ public class Auth {
         return Utils.btoa(apiKey);
     }
 
-    public static @Nullable String getUuid(String hashedApiKey) {
-        if (playerApiKeys == null) {
-            loadFromFile();
-        }
-        return playerApiKeys.get(hashedApiKey);
-    }
-
     /**
      * Get the UUID for a given request context.
      *
      * @return null if this request is not authenticated with a UUID,
-     * a Utils.NULL_UUID if authenticated but no player is specifically attached (sent by the proxy),
      * or the player's UUID if authenticated to a specific player.
      */
-    public static @Nullable UUID getUuid(@NotNull Context ctx) {
+    private static @Nullable UUID getUuid(@NotNull Context ctx) {
         try {
             var authHeader = ctx.header(Header.AUTHORIZATION);
             if (authHeader == null || !authHeader.startsWith("Bearer ")) {
@@ -72,7 +69,10 @@ public class Auth {
             authHeader = authHeader.substring(7); // Remove "Bearer " prefix
             var hashedApiKey = Utils.btoa(MessageDigest.getInstance("SHA-256")
                     .digest(Utils.atob(authHeader)));
-            var uuid = UUID.fromString(Objects.requireNonNull(getUuid(hashedApiKey)));
+            if (playerApiKeys == null) {
+                loadFromFile();
+            }
+            var uuid = UUID.fromString(Objects.requireNonNull(playerApiKeys.get(hashedApiKey)));
             if (uuid.equals(Utils.NULL_UUID)) {
                 LOGGER.error("null UUID found in auth file");
                 return null;
@@ -80,6 +80,7 @@ public class Auth {
                 return uuid;
             }
         } catch (Exception e) {
+            LOGGER.error("Auth exception", e);
             return null;
         }
     }
@@ -88,16 +89,11 @@ public class Auth {
      * The before handler in requests for authentication.
      */
     public static void handleAccess(@NotNull Context ctx) {
-        var permittedRoles = ctx.routeRoles();
         var uuid = getUuid(ctx);
-        if (
-                permittedRoles.contains(Role.OPEN) ||
-                        permittedRoles.contains(Role.USER_LOGGED_IN) && uuid != null && !uuid.equals(Utils.NULL_UUID) ||
-                        permittedRoles.contains(Role.AUTHORISED_PROXY) && uuid != null && uuid.equals(Utils.NULL_UUID)
-        ) {
-            return; // allow access
+        if (uuid == null) {
+            throw new UnauthorizedResponse();
         }
-        throw new UnauthorizedResponse();
+        ctx.attribute(ApiServer.ATTR_UUID_KEY, uuid);
     }
 
     private static void saveToFile() {

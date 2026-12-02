@@ -1,8 +1,7 @@
 package com.techgamr.mcapi.server.controllers;
 
-import com.techgamr.mcapi.server.Auth;
+import com.techgamr.mcapi.server.ApiServer;
 import com.techgamr.mcapi.server.ServerUtils;
-import com.techgamr.mcapi.utils.Utils;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
 import io.javalin.http.InternalServerErrorResponse;
@@ -18,15 +17,14 @@ import java.io.InputStream;
 import java.io.Serializable;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.*;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
 
 public class InfoController {
     public static void info(Context ctx) {
-        UUID callingUuid = Auth.getUuid(ctx);
-        if (callingUuid != null && callingUuid.equals(Utils.NULL_UUID)) {
-            callingUuid = null;
-        }
-        UUID uuid = callingUuid;
+        UUID uuid = ctx.attribute(ApiServer.ATTR_UUID_KEY);
         ctx.future(() -> ServerUtils.executeOnServer(ctx, srv -> {
             // This player
             Map<String, ? extends Serializable> playerData;
@@ -72,9 +70,7 @@ public class InfoController {
                     "onlinePlayers", onlinePlayers,
                     "motd", srv.getMotd()
             );
-        }).thenAccept(res -> {
-            ctx.status(HttpStatus.OK).json(res);
-        }));
+        }).thenAccept(res -> ctx.status(HttpStatus.OK).json(res)));
     }
 
     public static void modLogo(Context ctx) throws IOException {

@@ -2,10 +2,12 @@ package com.techgamr.mcapi.server.controllers;
 
 import com.fasterxml.jackson.databind.node.NullNode;
 import com.mojang.authlib.GameProfile;
-import com.techgamr.mcapi.server.Auth;
+import com.techgamr.mcapi.server.ApiServer;
 import com.techgamr.mcapi.server.ServerUtils;
-import com.techgamr.mcapi.utils.Utils;
-import io.javalin.http.*;
+import io.javalin.http.BadRequestResponse;
+import io.javalin.http.Context;
+import io.javalin.http.HttpStatus;
+import io.javalin.http.NotFoundResponse;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.players.GameProfileCache;
 
@@ -32,7 +34,7 @@ public class PlayersController {
     }
 
     public static void playerInfo(Context ctx) {
-        UUID callingUuid = Auth.getUuid(ctx);
+        UUID callingUuid = ctx.attribute(ApiServer.ATTR_UUID_KEY);
         assert callingUuid != null;
         UUID uuid;
         try {
@@ -45,9 +47,6 @@ public class PlayersController {
             uuid = pathParamString != null ? UUID.fromString(pathParamString) : callingUuid;
         } catch (IllegalArgumentException e) {
             throw new BadRequestResponse("Invalid UUID format");
-        }
-        if (uuid.equals(Utils.NULL_UUID)) {
-            throw new BadRequestResponse("Cannot fetch this player's info for an authorized proxy call");
         }
         ctx.future(() -> ServerUtils.executeOnServer(ctx, srv -> {
                             Optional<GameProfile> profile = Optional.empty();

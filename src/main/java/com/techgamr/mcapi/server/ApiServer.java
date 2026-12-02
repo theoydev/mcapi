@@ -1,7 +1,6 @@
 package com.techgamr.mcapi.server;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.NullNode;
 import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
 import com.mojang.logging.LogUtils;
 import com.techgamr.mcapi.server.controllers.ChatController;
@@ -15,7 +14,7 @@ import net.minecraft.server.MinecraftServer;
 import org.slf4j.Logger;
 
 import java.util.Map;
-import java.util.UUID;
+import java.util.Objects;
 
 import static io.javalin.apibuilder.ApiBuilder.*;
 
@@ -25,6 +24,7 @@ public class ApiServer {
 
     public static final Key<MinecraftServer> CTX_APPDATA_SERVER_KEY = new Key<>("mcserver");
     public static final Key<ServerConfig> CTX_APPDATA_CONFIG_KEY = new Key<>("config");
+    public static final String ATTR_UUID_KEY = "playerUUID";
 
     public void start(MinecraftServer server) {
         ServerConfig serverCfg = ServerConfig.readFromFile();
@@ -40,55 +40,38 @@ public class ApiServer {
             config.routes.beforeMatched(Auth::handleAccess);
             // Routes
             config.routes.apiBuilder(() -> {
-                config.bundledPlugins.enableCors(cors -> {
-                    cors.addRule(it -> {
+                config.bundledPlugins.enableCors(cors -> cors.addRule(it -> {
 //                        it.reflectClientOrigin = true;
-                        it.maxAge = 3600;
-                        it.anyHost();
-                    });
-                });
-                get("/", ctx -> {
-                    UUID uuid = Auth.getUuid(ctx);
-                    ctx.json(Map.of("uuid", uuid == null ? NullNode.instance : uuid));
-                }, Role.OPEN);
+                    it.maxAge = 3600;
+                    it.anyHost();
+                }));
+                get("/", ctx -> ctx.json(Map.of("uuid", Objects.requireNonNull(ctx.attribute(ATTR_UUID_KEY)))));
                 path("info", () -> {
-                    get(InfoController::info, Role.USER_LOGGED_IN, Role.AUTHORISED_PROXY);
-                    get("/server-icon", InfoController::serverIcon, Role.USER_LOGGED_IN, Role.AUTHORISED_PROXY);
-                    get("/mod-logo/{modid}", InfoController::modLogo, Role.USER_LOGGED_IN, Role.AUTHORISED_PROXY);
+                    get(InfoController::info);
+                    get("/server-icon", InfoController::serverIcon);
+                    get("/mod-logo/{modid}", InfoController::modLogo);
                 });
                 path("players", () -> {
-                    get(PlayersController::listPlayers, Role.USER_LOGGED_IN, Role.AUTHORISED_PROXY);
-                    path("me", () -> {
-                        get(PlayersController::playerInfo, Role.USER_LOGGED_IN);
-                    });
-                    path("count", () -> {
-                        get(PlayersController::countPlayers, Role.USER_LOGGED_IN, Role.AUTHORISED_PROXY);
-                    });
-                    path("{id}", () -> {
-                        get(PlayersController::playerInfo, Role.USER_LOGGED_IN, Role.AUTHORISED_PROXY);
-                    });
+                    get(PlayersController::listPlayers);
+                    path("me", () -> get(PlayersController::playerInfo));
+                    path("count", () -> get(PlayersController::countPlayers));
+                    path("{id}", () -> get(PlayersController::playerInfo));
                 });
                 path("chat", () -> {
-                    get(ChatController::getChat, Role.USER_LOGGED_IN, Role.AUTHORISED_PROXY);
-                    post(ChatController::sendBroadcast, Role.USER_LOGGED_IN, Role.AUTHORISED_PROXY);
-                    path("{player}", () -> {
-                        post(ChatController::sendMessage, Role.USER_LOGGED_IN, Role.AUTHORISED_PROXY);
-                    });
+                    get(ChatController::getChat);
+                    post(ChatController::sendBroadcast);
+                    path("{player}", () -> post(ChatController::sendMessage));
                 });
                 path("createmod", () -> {
-                    path("stations", () -> {
-                        get(CreateController::getAllStations, Role.USER_LOGGED_IN, Role.AUTHORISED_PROXY);
-                    });
+                    path("stations", () -> get(CreateController::getAllStations));
                     path("train", () -> {
-                        get(CreateController::getTrains, Role.USER_LOGGED_IN, Role.AUTHORISED_PROXY);
-                        post(CreateController::setTrain, Role.USER_LOGGED_IN, Role.AUTHORISED_PROXY);
+                        get(CreateController::getTrains);
+                        post(CreateController::setTrain);
                         path("{id}", () -> {
-                            get(CreateController::getTrain, Role.USER_LOGGED_IN, Role.AUTHORISED_PROXY);
-                            post(CreateController::setTrain, Role.USER_LOGGED_IN, Role.AUTHORISED_PROXY);
+                            get(CreateController::getTrain);
+                            post(CreateController::setTrain);
                         });
-                        path("by-name/{name}", () -> {
-                            get(CreateController::getTrainByName, Role.USER_LOGGED_IN, Role.AUTHORISED_PROXY);
-                        });
+                        path("by-name/{name}", () -> get(CreateController::getTrainByName));
                     });
                 });
             });
