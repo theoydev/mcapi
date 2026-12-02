@@ -168,6 +168,11 @@ configurations.all {
     resolutionStrategy.force "org.slf4j:slf4j-api:${slf4j_version}"
 }
 
+java {
+    withSourcesJar()
+    withJavadocJar()
+}
+
 jar {
     archiveClassifier = 'slim'
 }

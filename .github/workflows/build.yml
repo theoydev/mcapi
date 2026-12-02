@@ -58,15 +58,10 @@ jobs:
           chmod +x gradlew
           ./gradlew build
 
-      - name: Stage jars (no sources or dev jars)
-        run: |
-          mkdir -p staged
-          find build/libs -name '*.jar' ! -name '*-sources.jar' ! -name '*-dev.jar' -exec cp {} staged/ \;
-
       - uses: actions/upload-artifact@v4
         with:
           name: jar-${{ matrix.name }}
-          path: staged/*.jar
+          path: build/libs/*.jar
 
   release:
     needs: build
