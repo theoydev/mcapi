@@ -14,9 +14,9 @@ import com.simibubi.create.content.trains.schedule.ScheduleRuntime;
 import com.simibubi.create.content.trains.signal.TrackEdgePoint;
 import com.simibubi.create.content.trains.station.GlobalStation;
 import com.techgamr.mcapi.ServerTickHandler;
-import com.techgamr.mcapi.utils.Utils;
-import com.techgamr.mcapi.server.Auth;
+import com.techgamr.mcapi.server.ApiServer;
 import com.techgamr.mcapi.server.ServerUtils;
+import com.techgamr.mcapi.utils.Utils;
 import io.javalin.http.BadRequestResponse;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
@@ -57,12 +57,12 @@ public class CreateController {
 
     private static boolean filterUUID(@NotNull UUID callingUuid, Map.@NotNull Entry<UUID, Train> v) {
         Train train = v.getValue();
-        return callingUuid.equals(Utils.NULL_UUID) || (train.owner != null && train.owner.equals(callingUuid));
+        return train.owner != null && train.owner.equals(callingUuid);
     }
 
     public static void getTrains(Context ctx) {
         var registries = ServerUtils.getRegistries(ctx);
-        UUID callingUuid = Auth.getUuid(ctx);
+        UUID callingUuid = ctx.attribute(ApiServer.ATTR_UUID_KEY);
         assert callingUuid != null;
         ctx.future(() -> ServerUtils.executeOnServer(ctx, srv -> {
             return Create.RAILWAYS.trains.entrySet().stream()
@@ -100,7 +100,7 @@ public class CreateController {
         record TrainRequestData(UUID uuid, JsonNode json, Train train) {
         }
 
-        UUID callingUuid = Auth.getUuid(ctx);
+        UUID callingUuid = ctx.attribute(ApiServer.ATTR_UUID_KEY);
         assert callingUuid != null;
 
         (pathParamUuid == null ?
@@ -179,7 +179,7 @@ public class CreateController {
             return;
         }
 
-        UUID callingUuid = Auth.getUuid(ctx);
+        UUID callingUuid = ctx.attribute(ApiServer.ATTR_UUID_KEY);
         assert callingUuid != null;
         ctx.future(() -> ServerUtils.<@Nullable JsonNode>executeOnServer(ctx, srv -> {
             Optional<Train> train = Create.RAILWAYS.trains.entrySet().stream()
@@ -200,7 +200,7 @@ public class CreateController {
     public static void getTrainByName(Context ctx) {
         String trainName = ctx.pathParam("name");
 
-        UUID callingUuid = Auth.getUuid(ctx);
+        UUID callingUuid = ctx.attribute(ApiServer.ATTR_UUID_KEY);
         assert callingUuid != null;
         ctx.future(() -> ServerUtils.executeOnServer(ctx, srv -> {
             return Create.RAILWAYS.trains.entrySet().stream()
