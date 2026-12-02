@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.NullNode;
 import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
 import com.mojang.logging.LogUtils;
-import com.techgamr.mcapi.ctm.TrackWatcher;
 import com.techgamr.mcapi.server.controllers.ChatController;
 import com.techgamr.mcapi.server.controllers.CreateController;
 import com.techgamr.mcapi.server.controllers.InfoController;
@@ -26,11 +25,9 @@ public class ApiServer {
 
     public static final Key<MinecraftServer> CTX_APPDATA_SERVER_KEY = new Key<>("mcserver");
     public static final Key<ServerConfig> CTX_APPDATA_CONFIG_KEY = new Key<>("config");
-    public static final Key<TrackWatcher> CTX_APPDATA_TRACK_WATCHER_KEY = new Key<>("track_watcher");
 
     public void start(MinecraftServer server) {
         ServerConfig serverCfg = ServerConfig.readFromFile();
-        TrackWatcher trackWatcher = new TrackWatcher(serverCfg.track_watch_interval_millis);
         app = Javalin.create(config -> {
             // JSON config & plugins
             config.jsonMapper(new JavalinJackson(
@@ -39,10 +36,6 @@ public class ApiServer {
             // App data
             config.appData(CTX_APPDATA_SERVER_KEY, server);
             config.appData(CTX_APPDATA_CONFIG_KEY, serverCfg);
-            config.appData(CTX_APPDATA_TRACK_WATCHER_KEY, trackWatcher);
-            // After stop, stop the track watcher
-            config.events.serverStopped(trackWatcher::stop);
-            config.events.serverStopFailed(trackWatcher::stop);
             // Add auth access handler
             config.routes.beforeMatched(Auth::handleAccess);
             // Routes
@@ -99,16 +92,6 @@ public class ApiServer {
                         path("by-name/{name}", () -> {
                             get(CreateController::getTrainByName, Role.USER_LOGGED_IN, Role.AUTHORISED_PROXY);
                         });
-                    });
-                    path("ctm", () -> {
-                        get("/network", CreateController::trackNetwork, Role.USER_LOGGED_IN, Role.AUTHORISED_PROXY);
-                        get("/signals", CreateController::trackSignals, Role.USER_LOGGED_IN, Role.AUTHORISED_PROXY);
-                        get("/blocks", CreateController::trackBlocks, Role.USER_LOGGED_IN, Role.AUTHORISED_PROXY);
-                        get("/trains", CreateController::trackTrains, Role.USER_LOGGED_IN, Role.AUTHORISED_PROXY);
-                        sse("/network.rt", trackWatcher::networkSSE, Role.USER_LOGGED_IN, Role.AUTHORISED_PROXY);
-                        sse("/signals.rt", trackWatcher::signalSSE, Role.USER_LOGGED_IN, Role.AUTHORISED_PROXY);
-                        sse("/blocks.rt", trackWatcher::blockSSE, Role.USER_LOGGED_IN, Role.AUTHORISED_PROXY);
-                        sse("/trains.rt", trackWatcher::trainSSE, Role.USER_LOGGED_IN, Role.AUTHORISED_PROXY);
                     });
                 });
             });

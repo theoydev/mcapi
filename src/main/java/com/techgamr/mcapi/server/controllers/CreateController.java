@@ -237,20 +237,4 @@ public class CreateController {
                 ))
         ));
     }
-
-    public static void trackNetwork(@NotNull Context ctx) {
-        ctx.json(ctx.appData(ApiServer.CTX_APPDATA_TRACK_WATCHER_KEY).getNetwork());
-    }
-
-    public static void trackSignals(@NotNull Context ctx) {
-        ctx.json(ctx.appData(ApiServer.CTX_APPDATA_TRACK_WATCHER_KEY).getSignalStatus());
-    }
-
-    public static void trackBlocks(@NotNull Context ctx) {
-        ctx.json(ctx.appData(ApiServer.CTX_APPDATA_TRACK_WATCHER_KEY).getBlockStatus());
-    }
-
-    public static void trackTrains(@NotNull Context ctx) {
-        ctx.json(ctx.appData(ApiServer.CTX_APPDATA_TRACK_WATCHER_KEY).getTrainStatus());
-    }
 }
