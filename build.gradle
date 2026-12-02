@@ -188,6 +188,11 @@ jar {
 }
 */
 
+java {
+    withSourcesJar()
+    withJavadocJar()
+}
+
 jar {
     archiveClassifier = 'slim'
 }
