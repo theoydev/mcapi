@@ -164,6 +164,10 @@ dependencies {
     implementation("com.tterrag.registrate:Registrate:${registrate_version}")
 }
 
+configurations.all {
+    resolutionStrategy.force "org.slf4j:slf4j-api:${slf4j_version}"
+}
+
 jar {
     archiveClassifier = 'slim'
 }
