@@ -1,9 +1,9 @@
 plugins {
-    id 'idea'
     id 'java-library'
     id 'maven-publish'
-    id 'com.gradleup.shadow' version "9.2.2"
     id 'net.neoforged.moddev.legacyforge' version '2.0.140'
+    id 'idea'
+    id 'com.gradleup.shadow' version '9.2.2'
 }
 
 tasks.named('wrapper', Wrapper).configure {
@@ -169,24 +169,6 @@ dependencies {
     compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:0.4.1"))
     implementation("io.github.llamalad7:mixinextras-forge:0.4.1")
 }
-
-// Uncomment the lines below if you wish to configure mixin. The mixin file should be named modid.mixins.json.
-/*
-mixin {
-    add sourceSets.main, "${mod_id}.refmap.json"
-    config "${mod_id}.mixins.json"
-}
-
-dependencies {
-    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
-}
-
-jar {
-    manifest.attributes([
-            "MixinConfigs": "${mod_id}.mixins.json"
-    ])
-}
-*/
 
 java {
     withSourcesJar()
