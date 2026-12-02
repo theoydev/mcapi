@@ -19,7 +19,6 @@ import java.security.SecureRandom;
 import java.util.*;
 
 public class Auth {
-    private static final String UUID_HEADER = "X-Mcapi-Uuid";
     private static final Path API_KEYS_FILE = FMLPaths.CONFIGDIR.get().resolve(McApi.MODID + "/apikeys.json");
     private static Map<String, String> playerApiKeys = null;
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -65,33 +64,23 @@ public class Auth {
      * or the player's UUID if authenticated to a specific player.
      */
     public static @Nullable UUID getUuid(@NotNull Context ctx) {
-        var serverConfig = ctx.appData(ApiServer.CTX_APPDATA_CONFIG_KEY);
-        if (serverConfig.proxy_auth) {
-            try {
-                return UUID.fromString(Objects.requireNonNull(ctx.header(UUID_HEADER)));
-            } catch (Exception e) {
+        try {
+            var authHeader = ctx.header(Header.AUTHORIZATION);
+            if (authHeader == null || !authHeader.startsWith("Bearer ")) {
                 return null;
             }
-        } else {
-            try {
-                var authHeader = ctx.header(Header.AUTHORIZATION);
-                if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-                    return null;
-                }
-                authHeader = authHeader.substring(7); // Remove "Bearer " prefix
-                var hashedApiKey = Utils.btoa(MessageDigest.getInstance("SHA-256")
-                        .digest(Utils.atob(authHeader)));
-                var uuid = UUID.fromString(Objects.requireNonNull(getUuid(hashedApiKey)));
-                if (uuid.equals(Utils.NULL_UUID)) {
-                    LOGGER.error("null UUID found in auth file");
-                    return null;
-                }
-                else {
-                    return uuid;
-                }
-            } catch (Exception e) {
+            authHeader = authHeader.substring(7); // Remove "Bearer " prefix
+            var hashedApiKey = Utils.btoa(MessageDigest.getInstance("SHA-256")
+                    .digest(Utils.atob(authHeader)));
+            var uuid = UUID.fromString(Objects.requireNonNull(getUuid(hashedApiKey)));
+            if (uuid.equals(Utils.NULL_UUID)) {
+                LOGGER.error("null UUID found in auth file");
                 return null;
+            } else {
+                return uuid;
             }
+        } catch (Exception e) {
+            return null;
         }
     }
 
@@ -109,18 +98,6 @@ public class Auth {
             return; // allow access
         }
         throw new UnauthorizedResponse();
-    }
-
-    /**
-     * The Proxy Auth API endpoint handler.
-     */
-    public static void handleAuthApi(@NotNull Context ctx) {
-        String uuid = getUuid(ctx.pathParam("hash"));
-        if (uuid == null) {
-            throw new NotFoundResponse();
-        } else {
-            ctx.status(HttpStatus.OK).json(Map.of("uuid", uuid));
-        }
     }
 
     private static void saveToFile() {

@@ -51,9 +51,6 @@ public class ApiServer {
                     UUID uuid = Auth.getUuid(ctx);
                     ctx.json(Map.of("uuid", uuid == null ? NullNode.instance : uuid));
                 }, Role.OPEN);
-                if (serverCfg.proxy_auth) {
-                    get("/auth/{hash}", Auth::handleAuthApi, Role.AUTHORISED_PROXY);
-                }
                 path("info", () -> {
                     get(InfoController::info, Role.USER_LOGGED_IN, Role.AUTHORISED_PROXY);
                     get("/server-icon", InfoController::serverIcon, Role.USER_LOGGED_IN, Role.AUTHORISED_PROXY);
