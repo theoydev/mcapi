@@ -3,13 +3,16 @@ package com.techgamr.mcapi.server;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
 import com.mojang.logging.LogUtils;
+import com.techgamr.mcapi.McApi;
 import com.techgamr.mcapi.server.controllers.ChatController;
 import com.techgamr.mcapi.server.controllers.CreateController;
 import com.techgamr.mcapi.server.controllers.InfoController;
-import com.techgamr.mcapi.server.controllers.PlayersController;
 import io.javalin.Javalin;
 import io.javalin.config.Key;
 import io.javalin.json.JavalinJackson;
+import io.javalin.openapi.plugin.OpenApiPlugin;
+import io.javalin.openapi.plugin.redoc.ReDocPlugin;
+import io.javalin.openapi.plugin.swagger.SwaggerPlugin;
 import net.minecraft.server.MinecraftServer;
 import org.slf4j.Logger;
 
@@ -33,6 +36,24 @@ public class ApiServer {
             config.jsonMapper(new JavalinJackson(
                     new ObjectMapper().registerModule(new Jdk8Module()), true
             ));
+            var url = Thread.currentThread().getContextClassLoader()
+                    .getResource("openapi-plugin/openapi-default.json");
+            LOGGER.info("openapi spec resource: {}", url);
+            config.registerPlugin(new OpenApiPlugin(pluginConfig ->
+                    pluginConfig
+                            .withDocumentationPath("/openapi")
+                            .withPrettyOutput()
+                            .withDefinitionConfiguration((version, definition) ->
+                                    definition.info(info -> info.title(McApi.MODID))
+                            )
+            ));
+            config.registerPlugin(new SwaggerPlugin());
+            config.registerPlugin(new ReDocPlugin());
+            config.bundledPlugins.enableCors(cors -> cors.addRule(it -> {
+//                        it.reflectClientOrigin = true;
+                it.maxAge = 3600;
+                it.anyHost();
+            }));
             // App data
             config.appData(CTX_APPDATA_SERVER_KEY, server);
             config.appData(CTX_APPDATA_CONFIG_KEY, serverCfg);
@@ -40,29 +61,18 @@ public class ApiServer {
             config.routes.beforeMatched(Auth::handleAccess);
             // Routes
             config.routes.apiBuilder(() -> {
-                config.bundledPlugins.enableCors(cors -> cors.addRule(it -> {
-//                        it.reflectClientOrigin = true;
-                    it.maxAge = 3600;
-                    it.anyHost();
-                }));
                 get("/", ctx -> ctx.json(Map.of("uuid", Objects.requireNonNull(ctx.attribute(ATTR_UUID_KEY)))));
                 path("info", () -> {
                     get(InfoController::info);
                     get("/server-icon", InfoController::serverIcon);
                     get("/mod-logo/{modid}", InfoController::modLogo);
                 });
-                path("players", () -> {
-                    get(PlayersController::listPlayers);
-                    path("me", () -> get(PlayersController::playerInfo));
-                    path("count", () -> get(PlayersController::countPlayers));
-                    path("{id}", () -> get(PlayersController::playerInfo));
-                });
                 path("chat", () -> {
                     get(ChatController::getChat);
                     post(ChatController::sendBroadcast);
                     path("{player}", () -> post(ChatController::sendMessage));
                 });
-                path("createmod", () -> {
+                path("create", () -> {
                     path("stations", () -> get(CreateController::getAllStations));
                     path("train", () -> {
                         get(CreateController::getTrains);
