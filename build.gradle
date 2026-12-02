@@ -151,14 +151,21 @@ dependencies {
     additionalRuntimeClasspath "org.apache.commons:commons-collections4:${commons_version}"
     // Javalin
     shade "io.javalin:javalin:${javalin_version}"
+    shade "io.javalin.community.openapi:javalin-openapi-plugin:${javalin_version}"
+    shade "io.javalin.community.openapi:javalin-swagger-plugin:${javalin_version}"
+    shade "io.javalin.community.openapi:javalin-redoc-plugin:${javalin_version}"
     shade "com.fasterxml.jackson.core:jackson-core:${jackson_version}"
     shade "com.fasterxml.jackson.core:jackson-databind:${jackson_version}"
     shade "com.fasterxml.jackson.datatype:jackson-datatype-jdk8:${jackson_version}"
     // this fixes it in dev
     additionalRuntimeClasspath "io.javalin:javalin:${javalin_version}"
+    additionalRuntimeClasspath "io.javalin.community.openapi:javalin-openapi-plugin:${javalin_version}"
+    additionalRuntimeClasspath "io.javalin.community.openapi:javalin-swagger-plugin:${javalin_version}"
+    additionalRuntimeClasspath "io.javalin.community.openapi:javalin-redoc-plugin:${javalin_version}"
     additionalRuntimeClasspath "com.fasterxml.jackson.core:jackson-core:${jackson_version}"
     additionalRuntimeClasspath "com.fasterxml.jackson.core:jackson-databind:${jackson_version}"
     additionalRuntimeClasspath "com.fasterxml.jackson.datatype:jackson-datatype-jdk8:${jackson_version}"
+    annotationProcessor "io.javalin.community.openapi:openapi-annotation-processor:${javalin_version}"
 
     // Create
     modImplementation("com.simibubi.create:create-${minecraft_version}:${create_version}:slim") { transitive = false }

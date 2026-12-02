@@ -16,6 +16,7 @@ import com.simibubi.create.content.trains.station.GlobalStation;
 import com.techgamr.mcapi.ServerTickHandler;
 import com.techgamr.mcapi.server.ApiServer;
 import com.techgamr.mcapi.server.ServerUtils;
+import com.techgamr.mcapi.server.models.CreateTrain;
 import com.techgamr.mcapi.utils.Utils;
 import io.javalin.http.BadRequestResponse;
 import io.javalin.http.Context;
@@ -65,7 +66,7 @@ public class CreateController {
         ctx.future(() -> ServerUtils.executeOnServer(ctx, srv -> {
             return Create.RAILWAYS.trains.entrySet().stream()
                     .filter(v -> filterUUID(callingUuid, v))
-                    .collect(Collectors.toMap(Map.Entry::getKey, v -> trainToJson(v.getValue())));
+                    .collect(Collectors.toMap(Map.Entry::getKey, v -> new CreateTrain(v.getValue())));
         }).thenAccept(result -> ctx.status(HttpStatus.OK).json(result)).exceptionally(e -> {
             ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).json(Map.of("error", e.getMessage()));
             LOGGER.error("Error in createmod trains api", e);
@@ -176,12 +177,12 @@ public class CreateController {
 
         UUID callingUuid = ctx.attribute(ApiServer.ATTR_UUID_KEY);
         assert callingUuid != null;
-        ctx.future(() -> ServerUtils.<@Nullable JsonNode>executeOnServer(ctx, srv -> {
+        ctx.future(() -> ServerUtils.<@Nullable CreateTrain>executeOnServer(ctx, srv -> {
             Optional<Train> train = Create.RAILWAYS.trains.entrySet().stream()
                     .filter(entry -> filterUUID(callingUuid, entry) && entry.getKey().equals(trainUuid))
                     .map(Map.Entry::getValue)
                     .findFirst();
-            return train.map(CreateController::trainToJson).orElse(null);
+            return train.map(CreateTrain::new).orElse(null);
         }).thenAccept(result -> {
             if (result != null) ctx.status(HttpStatus.OK).json(result);
             else ctx.status(HttpStatus.NOT_FOUND).json(Map.of("error", "Train with this uuid not found"));
@@ -207,33 +208,5 @@ public class CreateController {
             LOGGER.error("Error in createmod trains api", e);
             return null;
         }));
-    }
-
-    private static JsonNode trainToJson(Train train) {
-        Schedule schedule = train.runtime.getSchedule();
-        return Utils.OBJECT_MAPPER.valueToTree(Map.ofEntries(
-                Map.entry("name", train.name.getString()),
-                Map.entry("owner", train.owner != null ? train.owner : Utils.NULL_UUID),
-                Map.entry("graph", train.graph != null ? train.graph.id : Utils.NULL_UUID),
-                Map.entry("derailed", train.derailed),
-                Map.entry("currentlyBackwards", train.currentlyBackwards),
-                Map.entry("icon", train.icon.getId().toString()),
-                Map.entry("runtime", Map.ofEntries(
-                        Map.entry("schedule", schedule != null ? Utils.nbtToJson(schedule.write()) : NullNode.instance),
-                        Map.entry("completed", train.runtime.completed),
-                        Map.entry("currentEntry", train.runtime.currentEntry),
-                        Map.entry("currentTitle", train.runtime.currentTitle),
-                        Map.entry("paused", train.runtime.paused),
-                        Map.entry("ticksInTransit", train.runtime.ticksInTransit),
-                        Map.entry("isAutoSchedule", train.runtime.isAutoSchedule),
-                        Map.entry("state", train.runtime.state),
-                        Map.entry("destination", train.navigation.destination == null ? NullNode.instance : Map.ofEntries(
-                                Map.entry("id", train.navigation.destination.id),
-                                Map.entry("name", train.navigation.destination.name),
-                                Map.entry("distanceStartedAt", train.navigation.distanceStartedAt),
-                                Map.entry("distanceToDestination", train.navigation.distanceToDestination)
-                        ))
-                ))
-        ));
     }
 }

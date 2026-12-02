@@ -2,10 +2,16 @@ package com.techgamr.mcapi.server.controllers;
 
 import com.techgamr.mcapi.server.ApiServer;
 import com.techgamr.mcapi.server.ServerUtils;
+import com.techgamr.mcapi.server.models.InfoResponse;
+import com.techgamr.mcapi.server.models.ModInfo;
+import com.techgamr.mcapi.server.models.PlayerInfo;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
 import io.javalin.http.InternalServerErrorResponse;
 import io.javalin.http.NotFoundResponse;
+import io.javalin.openapi.OpenApi;
+import io.javalin.openapi.OpenApiContent;
+import io.javalin.openapi.OpenApiResponse;
 import net.minecraft.server.MinecraftServer;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.loading.FMLPaths;
@@ -14,61 +20,44 @@ import net.minecraftforge.forgespi.language.IModInfo;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.Serializable;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
 public class InfoController {
+    @OpenApi(path = "/info", summary = "Get general info about the server and your player", tags = {"Info"}, responses = {@OpenApiResponse(status = "200", content = @OpenApiContent(from = InfoResponse.class))})
     public static void info(Context ctx) {
-        UUID uuid = ctx.attribute(ApiServer.ATTR_UUID_KEY);
+        UUID callingUUID = ctx.attribute(ApiServer.ATTR_UUID_KEY);
+        assert callingUUID != null;
         ctx.future(() -> ServerUtils.executeOnServer(ctx, srv -> {
             // This player
-            Map<String, ? extends Serializable> playerData;
-            if (uuid != null) {
-                playerData = Optional.ofNullable(srv.getProfileCache())
-                        .flatMap(c -> c.get(uuid))
-                        .map(profile -> Map.of(
-                                "uuid", uuid,
-                                "name", profile.getName()
-                        ))
-                        .orElse(Map.of());
-            } else {
-                playerData = Map.of();
-            }
+            PlayerInfo callingPlayerData = Optional.ofNullable(srv.getProfileCache())
+                    .flatMap(c -> c.get(callingUUID))
+                    .map(PlayerInfo::new)
+                    .orElse(null);
             // Online players
-            var onlinePlayers = Map.of(
-                    "players", srv
-                            .getPlayerList()
-                            .getPlayers()
-                            .stream()
-                            .map(p -> Map.ofEntries(Map.entry("name", p.getName().getString()), Map.entry("uuid", p.getUUID())))
-                            .toList(),
-                    "playerCount", srv.getPlayerCount(),
-                    "maxPlayers", srv.getMaxPlayers()
-            );
+            var onlinePlayers = srv
+                    .getPlayerList()
+                    .getPlayers()
+                    .stream()
+                    .map(PlayerInfo::new)
+                    .toList();
             // Mods
             var modList = ModList
                     .get()
                     .getMods()
                     .stream()
-                    .map(mod -> Map.of(
-                            "modid", mod.getModId(),
-                            "displayName", mod.getDisplayName(),
-                            "description", mod.getDescription().trim(),
-                            "url", mod.getConfig().getConfigElement("displayURL"),
-                            "authors", mod.getConfig().getConfigElement("authors"),
-                            "version", mod.getVersion().toString()
-                    ))
+                    .map(ModInfo::new)
                     .toList();
-            return Map.of(
-                    "mods", modList,
-                    "player", playerData,
-                    "onlinePlayers", onlinePlayers,
-                    "motd", srv.getMotd()
+            return new InfoResponse(
+                    callingPlayerData,
+                    srv.getMotd(),
+                    modList,
+                    onlinePlayers,
+                    srv.getPlayerCount(),
+                    srv.getMaxPlayers()
             );
         }).thenAccept(res -> ctx.status(HttpStatus.OK).json(res)));
     }

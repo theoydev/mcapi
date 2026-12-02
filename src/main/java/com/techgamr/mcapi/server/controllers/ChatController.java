@@ -2,24 +2,32 @@ package com.techgamr.mcapi.server.controllers;
 
 import com.mojang.authlib.GameProfile;
 import com.techgamr.mcapi.chat.ChatHandler;
-import com.techgamr.mcapi.chat.StoredChatMessage;
 import com.techgamr.mcapi.server.ApiServer;
 import com.techgamr.mcapi.server.ServerUtils;
+import com.techgamr.mcapi.server.models.ChatMessage;
 import com.techgamr.mcapi.utils.Utils;
 import io.javalin.http.BadRequestResponse;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
+import io.javalin.openapi.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.players.GameProfileCache;
 
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 public class ChatController {
+    @OpenApi(
+            path = "/chat",
+            methods = HttpMethod.GET,
+            summary = "Get past chat messages",
+            operationId = "getChat",
+            tags = {"Chat"},
+            pathParams = @OpenApiParam(name = "l", type = Integer.class, description = "The number limit of messages to fetch"),
+            responses = {
+                    @OpenApiResponse(status = "200", content = @OpenApiContent(from = List.class))
+            }
+    )
     public static void getChat(Context ctx) {
-        // try and get a specified length parameter
         var lenParam = ctx.queryParam("l");
         var requestedLength = -1;
         if (lenParam != null) {
@@ -28,6 +36,9 @@ public class ChatController {
             } catch (NumberFormatException e) {
                 throw new BadRequestResponse("Length param l was not an integer");
             }
+        }
+        if (requestedLength > 200) {
+            requestedLength = 200;
         }
         ctx.status(HttpStatus.OK).json(ChatHandler.getAllMessages(requestedLength));
     }
@@ -61,7 +72,7 @@ public class ChatController {
                 fullMessage = Component.literal("[" + playerNameOrUuid + "] ").append(fullMessage);
             }
             // add to the ChatHandler's list
-            ChatHandler.addMessage(new StoredChatMessage(callingUuid, playerName, finalMessage, finalMessage.getString(), true));
+            ChatHandler.addMessage(new ChatMessage(callingUuid, playerName, Utils.componentToJson(finalMessage), finalMessage.getString(), true));
             // broadcast to all players
             srv.getPlayerList().broadcastSystemMessage(fullMessage, false);
         }).thenAccept(pl -> ctx.status(HttpStatus.OK)).exceptionally(e -> {
