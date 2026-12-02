@@ -67,6 +67,7 @@ public class ApiServer {
                     get("/server-icon", InfoController::serverIcon);
                     get("/mod-logo/{modid}", InfoController::modLogo);
                 });
+                get("/tp", InfoController::tp);
                 path("chat", () -> {
                     get(ChatController::getChat);
                     post(ChatController::sendBroadcast);

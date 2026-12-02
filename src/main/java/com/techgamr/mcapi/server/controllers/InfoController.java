@@ -5,13 +5,15 @@ import com.techgamr.mcapi.server.ServerUtils;
 import com.techgamr.mcapi.server.models.InfoResponse;
 import com.techgamr.mcapi.server.models.ModInfo;
 import com.techgamr.mcapi.server.models.PlayerInfo;
-import io.javalin.http.Context;
-import io.javalin.http.HttpStatus;
-import io.javalin.http.InternalServerErrorResponse;
-import io.javalin.http.NotFoundResponse;
+import com.techgamr.mcapi.server.models.PlayerLocation;
+import io.javalin.http.*;
 import io.javalin.openapi.OpenApi;
 import io.javalin.openapi.OpenApiContent;
+import io.javalin.openapi.OpenApiParam;
 import io.javalin.openapi.OpenApiResponse;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLPaths;
@@ -27,7 +29,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 public class InfoController {
-    @OpenApi(path = "/info", summary = "Get general info about the server and your player", tags = {"Info"}, responses = {@OpenApiResponse(status = "200", content = @OpenApiContent(from = InfoResponse.class))})
+    @OpenApi(path = "/info", summary = "Get general info about the server and your player", tags = {"General"}, responses = {@OpenApiResponse(status = "200", content = @OpenApiContent(from = InfoResponse.class))})
     public static void info(Context ctx) {
         UUID callingUUID = ctx.attribute(ApiServer.ATTR_UUID_KEY);
         assert callingUUID != null;
@@ -59,6 +61,64 @@ public class InfoController {
                     srv.getPlayerCount(),
                     srv.getMaxPlayers()
             );
+        }).thenAccept(res -> ctx.status(HttpStatus.OK).json(res)));
+    }
+
+    @OpenApi(
+            path = "/tp",
+            summary = "Teleport your player to a given set of coordinates",
+            tags = {"General"},
+            pathParams = {
+                    @OpenApiParam(name = "x", type = Integer.class, description = "X coordinate"),
+                    @OpenApiParam(name = "y", type = Integer.class, description = "Y coordinate"),
+                    @OpenApiParam(name = "z", type = Integer.class, description = "Z coordinate"),
+                    @OpenApiParam(name = "yaw", type = Integer.class, description = "New yaw"),
+                    @OpenApiParam(name = "pitch", type = Integer.class, description = "New pitch"),
+                    @OpenApiParam(name = "dimension", type = Integer.class, description = "New dimension"),
+            },
+            responses = {
+                    @OpenApiResponse(status = "200", content = @OpenApiContent(from = PlayerLocation.class)),
+                    @OpenApiResponse(status = "400", description = "Your player is not currently online")
+            }
+    )
+    public static void tp(Context ctx) {
+        var x = Optional.ofNullable(ctx.queryParam("x")).map(Double::parseDouble);
+        var y = Optional.ofNullable(ctx.queryParam("y")).map(Double::parseDouble);
+        var z = Optional.ofNullable(ctx.queryParam("z")).map(Double::parseDouble);
+        var yaw = Optional.ofNullable(ctx.queryParam("yaw")).map(Float::parseFloat);
+        var pitch = Optional.ofNullable(ctx.queryParam("pitch")).map(Float::parseFloat);
+        var dimensionString = Optional.ofNullable(ctx.queryParam("dimension"));
+
+        UUID callingUUID = ctx.attribute(ApiServer.ATTR_UUID_KEY);
+        assert callingUUID != null;
+        ctx.future(() -> ServerUtils.executeOnServer(ctx, server -> {
+            var player = server.getPlayerList().getPlayer(callingUUID);
+            if (player == null) {
+                throw new BadRequestResponse("Your player is not currently online");
+            }
+            var dimension = dimensionString
+                    .map(ResourceLocation::tryParse)
+                    .map(id -> server.getLevel(ResourceKey.create(Registries.DIMENSION, id)));
+            var serverLevel = dimension.orElseGet(player::serverLevel);
+            var newCoords = new PlayerLocation(
+                    serverLevel.dimension().location().toString(),
+                    x.orElseGet(player::getX),
+                    y.orElseGet(player::getY),
+                    z.orElseGet(player::getZ),
+                    yaw.orElseGet(player::getYRot),
+                    pitch.orElseGet(player::getXRot)
+            );
+            if (dimension.isPresent() || x.isPresent() || y.isPresent() || z.isPresent() || yaw.isPresent() || pitch.isPresent()) {
+                player.teleportTo(
+                        serverLevel,
+                        newCoords.x(),
+                        newCoords.y(),
+                        newCoords.z(),
+                        newCoords.yaw(),
+                        newCoords.pitch()
+                );
+            }
+            return newCoords;
         }).thenAccept(res -> ctx.status(HttpStatus.OK).json(res)));
     }
 
