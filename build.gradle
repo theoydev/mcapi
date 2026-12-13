@@ -177,6 +177,12 @@ dependencies {
     implementation("io.github.llamalad7:mixinextras-forge:0.4.1")
 }
 
+configurations.all {
+    resolutionStrategy.force "org.slf4j:slf4j-api:${slf4j_version}"
+    resolutionStrategy.force "org.ow2.asm:asm:${asm_version}"
+    resolutionStrategy.force "org.ow2.asm:asm-commons:${asm_version}"
+}
+
 java {
     withSourcesJar()
     withJavadocJar()
@@ -259,6 +265,11 @@ publishing {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8' // Use the UTF-8 charset for Java compilation
+    // Add OpenAPI title and version info
+    options.compilerArgs += [
+            "-Aopenapi.info.title=${mod_name}",
+            "-Aopenapi.info.version=${mod_version}"
+    ]
 }
 
 // IDEA no longer automatically downloads sources/javadoc jars for dependencies, so we need to explicitly enable the behavior.

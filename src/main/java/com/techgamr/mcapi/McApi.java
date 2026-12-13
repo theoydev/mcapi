@@ -3,8 +3,8 @@ package com.techgamr.mcapi;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.logging.LogUtils;
-import com.techgamr.mcapi.server.Auth;
 import com.techgamr.mcapi.server.ApiServer;
+import com.techgamr.mcapi.server.Auth;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -16,7 +16,9 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.server.ServerStartingEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.ModContainer;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.server.permission.PermissionAPI;
 import net.minecraftforge.server.permission.events.PermissionGatherEvent;
@@ -37,7 +39,7 @@ public class McApi {
     // Directly reference a slf4j logger
     private static final Logger LOGGER = LogUtils.getLogger();
 
-    private final ApiServer http = new ApiServer();
+    private final ApiServer http;
 
     public static final PermissionNode<Boolean> P_RELOAD = new PermissionNode<>(
             new ResourceLocation(McApi.MODID, "reload"),
@@ -45,9 +47,10 @@ public class McApi {
             (player, playerUUID, context) -> player != null && player.hasPermissions(4)
     );
 
-    public McApi() {
+    public McApi(IEventBus modEventBus, ModContainer modContainer) {
         // Register ourselves for server and other game events we are interested in
         MinecraftForge.EVENT_BUS.register(this);
+        http = new ApiServer(modContainer);
     }
 
     @SubscribeEvent

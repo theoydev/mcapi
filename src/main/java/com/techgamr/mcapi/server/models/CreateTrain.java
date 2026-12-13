@@ -6,6 +6,7 @@ import com.simibubi.create.content.trains.entity.Train;
 import com.simibubi.create.content.trains.schedule.Schedule;
 import com.simibubi.create.content.trains.schedule.ScheduleRuntime;
 import com.techgamr.mcapi.utils.Utils;
+import io.javalin.openapi.OpenApiPropertyType;
 import org.jetbrains.annotations.NotNull;
 
 import javax.annotation.Nullable;
@@ -21,6 +22,7 @@ public record CreateTrain(
         @NotNull TrainRuntime runtime
 ) {
     public record TrainRuntime(
+            @OpenApiPropertyType(definedBy = Object.class)
             @NotNull JsonNode schedule,
             boolean completed,
             int currentEntry,

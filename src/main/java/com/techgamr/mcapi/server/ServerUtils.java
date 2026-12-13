@@ -1,15 +1,15 @@
 package com.techgamr.mcapi.server;
 
-import io.javalin.config.Key;
 import io.javalin.http.Context;
 import net.minecraft.server.MinecraftServer;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
 public class ServerUtils {
-    public static MinecraftServer getServer(Context ctx) {
+    public static MinecraftServer getServer(@NotNull Context ctx) {
         return ctx.appData(ApiServer.CTX_APPDATA_SERVER_KEY);
     }
 
@@ -26,7 +26,7 @@ public class ServerUtils {
      * @param <T>    Return type of the function
      * @return Result of the function
      */
-    public static <T> CompletableFuture<T> executeOnServer(MinecraftServer server, Function<MinecraftServer, T> task) {
+    public static <T> @NotNull CompletableFuture<T> executeOnServer(@NotNull MinecraftServer server, Function<MinecraftServer, T> task) {
         CompletableFuture<T> future = new CompletableFuture<>();
         server.execute(() -> {
             try {
@@ -39,11 +39,11 @@ public class ServerUtils {
         return future;
     }
 
-    public static <T> CompletableFuture<T> executeOnServer(Context ctx, Function<MinecraftServer, T> task) {
+    public static <T> @NotNull CompletableFuture<T> executeOnServer(Context ctx, Function<MinecraftServer, T> task) {
         return executeOnServer(getServer(ctx), task);
     }
 
-    public static CompletableFuture<Void> executeOnServer(MinecraftServer server, Consumer<MinecraftServer> task) {
+    public static @NotNull CompletableFuture<Void> executeOnServer(@NotNull MinecraftServer server, Consumer<MinecraftServer> task) {
         CompletableFuture<Void> future = new CompletableFuture<>();
         server.execute(() -> {
             try {
@@ -56,7 +56,7 @@ public class ServerUtils {
         return future;
     }
 
-    public static CompletableFuture<Void> executeOnServer(Context ctx, Consumer<MinecraftServer> task) {
+    public static @NotNull CompletableFuture<Void> executeOnServer(Context ctx, Consumer<MinecraftServer> task) {
         return executeOnServer(getServer(ctx), task);
     }
 }
