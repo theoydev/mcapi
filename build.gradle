@@ -19,8 +19,25 @@ version = mod_version
 group = mod_group_id
 
 repositories {
-    maven { url = "https://maven.createmod.net" } // Create, Ponder, Flywheel
-    maven { url = "https://maven.ithundxr.dev/mirror" } // Registrate
+    mavenCentral()
+    exclusiveContent {
+        forRepository {
+            maven { url = "https://maven.createmod.net" }
+        }
+        filter {
+            includeGroup 'com.simibubi.create'
+            includeGroup 'net.createmod.ponder'
+            includeGroup 'dev.engine-room.flywheel'
+        }
+    }
+    exclusiveContent {
+        forRepository {
+            maven { url = "https://maven.ithundxr.dev/mirror" }
+        }
+        filter {
+            includeGroup 'com.tterrag.registrate'
+        }
+    }
 }
 
 base {
