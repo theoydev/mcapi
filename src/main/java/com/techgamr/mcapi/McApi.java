@@ -3,8 +3,8 @@ package com.techgamr.mcapi;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.logging.LogUtils;
-import com.techgamr.mcapi.server.Auth;
 import com.techgamr.mcapi.server.ApiServer;
+import com.techgamr.mcapi.server.Auth;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -12,7 +12,9 @@ import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.resources.ResourceLocation;
+import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
@@ -37,7 +39,7 @@ public class McApi {
     // Directly reference a slf4j logger
     private static final Logger LOGGER = LogUtils.getLogger();
 
-    private final ApiServer http = new ApiServer();
+    private final ApiServer http;
 
     public static final PermissionNode<Boolean> P_RELOAD = new PermissionNode<>(
             ResourceLocation.fromNamespaceAndPath(McApi.MODID, "reload"),
@@ -45,9 +47,10 @@ public class McApi {
             (player, playerUUID, context) -> player != null && player.hasPermissions(4)
     );
 
-    public McApi() {
+    public McApi(IEventBus modEventBus, ModContainer modContainer) {
         // Register ourselves for server and other game events we are interested in
         NeoForge.EVENT_BUS.register(this);
+        http = new ApiServer(modContainer);
     }
 
     @SubscribeEvent

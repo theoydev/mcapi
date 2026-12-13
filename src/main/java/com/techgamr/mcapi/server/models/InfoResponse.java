@@ -10,7 +10,6 @@ import java.util.List;
  *
  * @param callingPlayer PlayerInfo for the player who is calling and authenticated.
  * @param motd The server's MOTD.
- * @param mods The mods installed on the server.
  * @param onlinePlayers A list of PlayerInfo for all the players online currently.
  * @param onlinePlayerCount Count of online players.
  * @param maxPlayerCount Maximum amount of players allowed online at once.
@@ -18,7 +17,6 @@ import java.util.List;
 public record InfoResponse(
         @Nullable PlayerInfo callingPlayer,
         @NotNull String motd,
-        @NotNull List<ModInfo> mods,
         @NotNull List<PlayerInfo> onlinePlayers,
         int onlinePlayerCount,
         int maxPlayerCount
