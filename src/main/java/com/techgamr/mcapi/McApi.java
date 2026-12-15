@@ -74,6 +74,7 @@ public class McApi {
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
         LiteralArgumentBuilder<CommandSourceStack> commandBase = Commands.literal(MODID);
         dispatcher.register(commandBase.then(Commands.literal("key")
+                .requires(CommandSourceStack::isPlayer)
                 .executes(context -> {
                     String apiKey;
                     try {

@@ -1,5 +1,6 @@
 package com.techgamr.mcapi.server;
 
+import com.google.gson.JsonParseException;
 import com.google.gson.reflect.TypeToken;
 import com.mojang.logging.LogUtils;
 import com.techgamr.mcapi.McApi;
@@ -14,14 +15,21 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
-import java.util.*;
+import java.util.Base64;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class Auth {
     public enum Role implements RouteRole {
@@ -36,7 +44,7 @@ public class Auth {
          * the {@link Context#attribute(String) attribute} {@link ApiServer#ATTR_UUID_KEY}
          * will be set to the authenticated user's UUID.
          */
-        UUID,
+        APIKEY,
         /**
          * Specifies that this route accepts UUID-authenticated requests from a player
          * using an apikey <b>sent over HTTP Basic Auth's password field</b>
@@ -45,11 +53,10 @@ public class Auth {
          * the {@link Context#attribute(String) attribute} {@link ApiServer#ATTR_UUID_KEY}
          * will be set to the authenticated user's UUID.
          */
-        BasicAuth,
+        APIKEY_BASIC_AUTH,
     }
 
     private static final Path API_KEYS_FILE = FMLPaths.CONFIGDIR.get().resolve(McApi.MODID + "/apikeys.json");
-    private static Map<String, String> playerApiKeys = null;
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final SecureRandom random = new SecureRandom();
 
@@ -58,7 +65,7 @@ public class Auth {
      */
     public static void authBeforeMatched(@NotNull Context ctx) {
         var roles = ctx.routeRoles();
-        if (roles.contains(Role.UUID)) {
+        if (roles.contains(Role.APIKEY)) {
             var apikey = decodeApiKey(ctx);
             if (apikey != null) {
                 var uuid = validateApiKey(ctx, apikey);
@@ -67,9 +74,8 @@ public class Auth {
                 return;
             }
         }
-        if (roles.contains(Role.BasicAuth)) {
+        if (roles.contains(Role.APIKEY_BASIC_AUTH)) {
             var apikey = decodeBasicAuth(ctx);
-            LOGGER.info("Basic auth apikey: {}", apikey);
             if (apikey != null) {
                 var uuid = validateApiKey(ctx, apikey);
                 // Successfully authenticated with UUID, set attribute and return
@@ -123,7 +129,7 @@ public class Auth {
 
     @Contract("_ -> new")
     private static @NotNull UnauthorizedResponse authChallenge(@NotNull Context ctx) {
-        if (ctx.routeRoles().contains(Role.BasicAuth)) {
+        if (ctx.routeRoles().contains(Role.APIKEY_BASIC_AUTH)) {
             // Challenge basic auth if this endpoint supports it
             ctx.header("WWW-Authenticate", "Basic realm=\"restricted\"");
         }
@@ -133,9 +139,10 @@ public class Auth {
     /**
      * Validate an API key against the local database.
      * @param apiKey The API key to validate
-     * @return The authenticated UUID, or {@code null} if this API key was invalid.
+     * @return The authenticated UUID.
      */
-    public static @NotNull UUID validateApiKey(Context ctx, String apiKey) {
+    private static @NotNull UUID validateApiKey(Context ctx, String apiKey) {
+        var keys = apiKeys();
         String hashedApiKey;
         try {
             hashedApiKey = Utils.btoa(MessageDigest.getInstance("SHA-256")
@@ -146,72 +153,115 @@ public class Auth {
             // Base64 error
             throw authChallenge(ctx);
         }
-        if (playerApiKeys == null) {
-            loadApiKeysFromFile();
-        }
-        var uuid = Optional.ofNullable(playerApiKeys.get(hashedApiKey)).map(UUID::fromString);
-        if (uuid.isEmpty()) {
-            throw authChallenge(ctx);
-        }
-        if (uuid.get().equals(Utils.NULL_UUID)) {
-            LOGGER.error("null UUID found in auth file");
+        var uuid = keys.get(hashedApiKey);
+        if (uuid == null) {
             throw authChallenge(ctx);
         } else {
-            return uuid.get();
+            return uuid;
         }
     }
 
+    private static final Object KEYS_LOCK = new Object();
+    private static volatile Map<String, UUID> playerApiKeys = null;
+
+    /**
+     * Get the API key map.
+     * @return the map of hashed apikey to player UUID
+     */
+    private static @NotNull Map<String, UUID> apiKeys() {
+        Map<String, UUID> keys = playerApiKeys;
+        if (keys == null) {
+            synchronized (KEYS_LOCK) {
+                try {
+                    if (Files.exists(API_KEYS_FILE)) {
+                        Map<String, String> raw = Utils.GSON.fromJson(
+                                Files.readString(API_KEYS_FILE),
+                                new TypeToken<Map<String, String>>() {
+                                }.getType());
+                        if (raw == null) {
+                            throw new IOException("API keys file is empty or invalid");
+                        }
+                        Map<String, UUID> uuidMap = new ConcurrentHashMap<>();
+                        for (var entry : raw.entrySet()) {
+                            try {
+                                UUID uuid = UUID.fromString(entry.getValue());
+                                if (!uuid.equals(Utils.NULL_UUID)) {
+                                    uuidMap.put(entry.getKey(), uuid);
+                                }
+                            } catch (IllegalArgumentException e) {
+                                LOGGER.error("Skipping malformed API key entry for hash {}", entry.getKey());
+                            }
+                        }
+                        playerApiKeys = uuidMap;
+                    } else {
+                        playerApiKeys = new ConcurrentHashMap<>();
+                    }
+                } catch (IOException | JsonParseException e) {
+                    LOGGER.error("Failed to load API keys; refusing to continue without them", e);
+                    throw new IllegalStateException("API key store unavailable", e);
+                }
+                keys = playerApiKeys;
+            }
+        }
+        return keys;
+    }
+
+    /**
+     * Generate a new apikey for the given player, invalidating the old one.
+     * @param playerUuid The UUID to regenerate the API key for.
+     * @return The new apikey.
+     */
     public static String generateApiKey(UUID playerUuid) {
         LOGGER.info("Regenerating apikey for {}", playerUuid);
-        if (playerApiKeys == null) {
-            loadApiKeysFromFile();
-        }
-        // generate apikey
+
         byte[] apiKey = new byte[32];
         random.nextBytes(apiKey);
-        // generate and save hash
         byte[] apiKeyHash;
         try {
             apiKeyHash = MessageDigest.getInstance("SHA-256").digest(apiKey);
         } catch (NoSuchAlgorithmException e) {
             throw new RuntimeException(e);
         }
-        // remove existing keys from the DB
-        playerApiKeys.values().removeIf(value -> value.equals(playerUuid.toString()));
-        // add the new key to the DB
-        playerApiKeys.put(Utils.btoa(apiKeyHash), playerUuid.toString());
-        // save the DB
-        saveApiKeysToFile();
-        // return base64 apikey to player
-        return Utils.btoa(apiKey);
-    }
 
-    private static void saveApiKeysToFile() {
-        try {
-            Files.createDirectories(API_KEYS_FILE.getParent());
-            Files.writeString(API_KEYS_FILE, Utils.GSON.toJson(playerApiKeys));
-        } catch (IOException e) {
-            LOGGER.error("Failed to save API keys", e);
-        }
-    }
+        String hashString = Utils.btoa(apiKeyHash);
 
-    private static void loadApiKeysFromFile() {
-        try {
-            if (Files.exists(API_KEYS_FILE)) {
-                playerApiKeys = Utils.GSON.fromJson(Files.readString(API_KEYS_FILE), new TypeToken<Map<String, String>>() {
-                }.getType());
-                if (playerApiKeys == null) {
-                    throw new IOException("playerApiKeys == null");
+        synchronized (KEYS_LOCK) {
+            Map<String, UUID> updated = new ConcurrentHashMap<>(apiKeys());
+            updated.values().removeIf(value -> value.equals(playerUuid));
+            updated.put(hashString, playerUuid);
+
+            // If this throws, the in-memory map is untouched and the old key remains valid.
+            Path dir = API_KEYS_FILE.getParent();
+            Path tmp = null;
+            try {
+                Files.createDirectories(dir);
+                tmp = Files.createTempFile(dir, API_KEYS_FILE.getFileName().toString(), ".tmp");
+                byte[] bytes = Utils.GSON.toJson(updated).getBytes(StandardCharsets.UTF_8);
+                try (FileOutputStream out = new FileOutputStream(tmp.toFile())) {
+                    out.write(bytes);
+                    out.getFD().sync();
                 }
-            } else {
-                throw new IOException("Api keys file does not exist");
+                try {
+                    Files.move(tmp, API_KEYS_FILE, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                } catch (AtomicMoveNotSupportedException e) {
+                    Files.move(tmp, API_KEYS_FILE, StandardCopyOption.REPLACE_EXISTING);
+                }
+                tmp = null;
+            } catch (IOException e) {
+                LOGGER.error("Failed to save API keys", e);
+                throw new UncheckedIOException("Failed to save API keys", e);
+            } finally {
+                if (tmp != null) {
+                    try {
+                        Files.deleteIfExists(tmp);
+                    } catch (IOException ignored) {
+                        // Best-effort cleanup of a stray temp file
+                    }
+                }
             }
-        } catch (IOException e) {
-            LOGGER.error("Failed to load API keys", e);
-        } finally {
-            if (playerApiKeys == null) {
-                playerApiKeys = new HashMap<>();
-            }
+
+            playerApiKeys = updated;
         }
+        return Utils.btoa(apiKey);
     }
 }
