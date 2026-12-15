@@ -56,7 +56,7 @@ public class ApiServer {
             ));
             config.registerPlugin(new OpenApiPlugin(
                     pluginConfig -> pluginConfig
-                            .withRoles(Auth.Role.UUID, Auth.Role.BasicAuth)
+                            .withRoles(Auth.Role.APIKEY, Auth.Role.APIKEY_BASIC_AUTH)
                             .withResourceClassLoader(loader)
                             .withDefinitionConfiguration((version, definition) -> definition
                                     .withBearerAuth()
@@ -64,12 +64,12 @@ public class ApiServer {
             ));
             config.registerPlugin(new SwaggerPlugin(
                     pluginConfig -> pluginConfig
-                            .withRoles(Auth.Role.BasicAuth)
+                            .withRoles(Auth.Role.APIKEY_BASIC_AUTH)
                             .withResourceClassLoader(loader)
             ));
             config.registerPlugin(new ReDocPlugin(
                     pluginConfig -> pluginConfig
-                            .withRoles(Auth.Role.BasicAuth)
+                            .withRoles(Auth.Role.APIKEY_BASIC_AUTH)
                             .withResourceClassLoader(loader)
             ));
             config.bundledPlugins.enableCors(cors -> cors.addRule(it -> {
@@ -88,30 +88,30 @@ public class ApiServer {
             });
             // Routes
             config.routes.apiBuilder(() -> {
-                get("/", this::rootRoute, Auth.Role.UUID, Auth.Role.BasicAuth);
+                get("/", this::rootRoute, Auth.Role.APIKEY, Auth.Role.APIKEY_BASIC_AUTH);
                 path("general", () -> {
-                    get("status", GeneralController::status, Auth.Role.UUID);
-                    get("mods", GeneralController::mods, Auth.Role.UUID);
-                    get("serverIcon", GeneralController::serverIcon, Auth.Role.UUID);
-                    get("modIcon/{modid}", GeneralController::modIcon, Auth.Role.UUID);
-                    get("location", GeneralController::getLocation, Auth.Role.UUID);
-                    post("location", GeneralController::postLocation, Auth.Role.UUID);
-                    post("kick", GeneralController::kick, Auth.Role.UUID);
+                    get("status", GeneralController::status, Auth.Role.APIKEY);
+                    get("mods", GeneralController::mods, Auth.Role.APIKEY);
+                    get("serverIcon", GeneralController::serverIcon, Auth.Role.APIKEY);
+                    get("modIcon/{modid}", GeneralController::modIcon, Auth.Role.APIKEY);
+                    get("location", GeneralController::getLocation, Auth.Role.APIKEY);
+                    post("location", GeneralController::postLocation, Auth.Role.APIKEY);
+                    post("kick", GeneralController::kick, Auth.Role.APIKEY);
                     path("chat", () -> {
-                        get(GeneralController::getChat, Auth.Role.UUID);
-                        post(GeneralController::sendChatGlobal, Auth.Role.UUID);
-                        path("{player}", () -> post(GeneralController::sendChatMessage, Auth.Role.UUID));
+                        get(GeneralController::getChat, Auth.Role.APIKEY);
+                        post(GeneralController::sendChatGlobal, Auth.Role.APIKEY);
+                        path("{player}", () -> post(GeneralController::sendChatMessage, Auth.Role.APIKEY));
                     });
                 });
                 path("create", () -> {
-                    path("stations", () -> get(CreateController::createListStations, Auth.Role.UUID));
+                    path("stations", () -> get(CreateController::createListStations, Auth.Role.APIKEY));
                     path("train", () -> {
-                        get(CreateController::createGetAllTrains, Auth.Role.UUID);
+                        get(CreateController::createGetAllTrains, Auth.Role.APIKEY);
                         path("{id}", () -> {
-                            get(CreateController::createGetTrain, Auth.Role.UUID);
-                            post(CreateController::createSetTrain, Auth.Role.UUID);
+                            get(CreateController::createGetTrain, Auth.Role.APIKEY);
+                            post(CreateController::createSetTrain, Auth.Role.APIKEY);
                         });
-                        path("by-name/{name}", () -> get(CreateController::createGetTrainByName, Auth.Role.UUID));
+                        path("by-name/{name}", () -> get(CreateController::createGetTrainByName, Auth.Role.APIKEY));
                     });
                 });
             });
