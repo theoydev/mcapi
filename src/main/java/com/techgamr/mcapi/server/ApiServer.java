@@ -155,9 +155,9 @@ public class ApiServer {
                       <h1>%s</h1>
                       <p>Version %s</p>
                       <p>Your UUID: <code>%s</code></p>
-                      <a href="/openapi?v=default"><code>openapi.json</code></a>
-                      <a href="/swagger">Swagger UI</a>
-                      <a href="/redoc">Redoc UI</a>
+                      <a href="openapi?v=default"><code>openapi.json</code></a>
+                      <a href="swagger">Swagger UI</a>
+                      <a href="redoc">Redoc UI</a>
                     </body>
                     </html>
                     """
